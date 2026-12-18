@@ -66,3 +66,46 @@ import Testing
     let key = BusinessCentral.keySegment([("name", "Edm.String", "O'Neil"), ("line", "Edm.Int32", "10")])
     #expect(key == "(name='O''Neil',line=10)")
 }
+
+@Test func odataQueryAndLiterals() {
+    var q = OData.Query(select: ["number", "displayName"], filter: "displayName eq 'A & B'",
+                        orderBy: [OData.Order("number", descending: true)], top: 5)
+    #expect(q.queryString == "$select=number,displayName&$filter=displayName%20eq%20'A%20%26%20B'&$orderby=number%20desc&$top=5")
+    q = OData.Query()
+    #expect(q.queryString.isEmpty)
+    #expect(OData.literal("O'Brien", type: "Edm.String") == "'O''Brien'")
+    #expect(OData.literal(nil, type: "Edm.String") == "null")
+    #expect(OData.literal("12.5", type: "Edm.Decimal") == "12.5")
+    #expect(OData.literal("12 or 1 eq 1", type: "Edm.Int32") == "'12 or 1 eq 1'")
+    #expect(OData.literal("2024-05-01", type: "Edm.Date") == "2024-05-01")
+    #expect(OData.literal("00000000-0000-0000-0000-000000000001", type: "Edm.Guid") == "00000000-0000-0000-0000-000000000001")
+    #expect(OData.literal("x) or (1 eq 1", type: "Edm.Guid") == "'x) or (1 eq 1'")
+    #expect(OData.literal("TRUE", type: "Edm.Boolean") == "true")
+    #expect(OData.preferMaxPageSize(0).value == "odata.maxpagesize=1")
+}
+
+@Test func odataNextLink() throws {
+    let first = try #require(URL(string: "https://api.example.test/v2.0/env/api/v2.0/customers"))
+    let next = try OData.nextPage(link: "https://api.example.test/v2.0/env/api/v2.0/customers?$skiptoken=abc",
+                                  replyURL: first, first: first, seen: [first], maxPages: 10)
+    #expect(next?.absoluteString.hasSuffix("$skiptoken=abc") == true)
+    #expect(try OData.nextPage(link: nil, replyURL: first, first: first, seen: [first], maxPages: 10) == nil)
+    let relative = try OData.nextPage(link: "customers?page=2", replyURL: first, first: first, seen: [first], maxPages: 10)
+    #expect(relative?.host == "api.example.test")
+    #expect(throws: OData.PagingError.invalidLink) {
+        try OData.nextPage(link: "https://elsewhere.test/x", replyURL: first, first: first, seen: [first], maxPages: 10)
+    }
+    #expect(throws: OData.PagingError.invalidLink) {
+        try OData.nextPage(link: "https://user:pw@api.example.test/x", replyURL: first, first: first, seen: [first], maxPages: 10)
+    }
+    #expect(throws: OData.PagingError.repeatedLink) {
+        try OData.nextPage(link: first.absoluteString, replyURL: first, first: first, seen: [first], maxPages: 10)
+    }
+    #expect(throws: OData.PagingError.tooManyPages) {
+        try OData.nextPage(link: "customers?page=2", replyURL: first, first: first, seen: [first], maxPages: 1)
+    }
+    let body = Data(#"{"@odata.count":3,"value":[{"id":1},{"id":2}],"@odata.nextLink":"x?p=2"}"#.utf8)
+    let page = try #require(OData.page(body))
+    #expect(page.rows.count == 2 && page.nextLink == "x?p=2" && page.count == 3)
+    #expect(OData.page(Data("[]".utf8)) == nil)
+}
