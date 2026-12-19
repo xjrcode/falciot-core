@@ -131,9 +131,20 @@ public enum OData {
     /// is not one.
     public static func page(_ body: Data) -> Page? {
         guard let obj = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-              let value = obj["value"] as? [Any] else { return nil }
-        return Page(rows: value.compactMap { $0 as? [String: Any] }, nextLink: obj["@odata.nextLink"] as? String,
-                    count: (obj["@odata.count"] as? NSNumber)?.intValue)
+              obj["error"] == nil, let rows = obj["value"] as? [[String: Any]] else { return nil }
+        var count: Int?
+        if let raw = obj["@odata.count"] {
+            if let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+                count = Int(exactly: number)
+            } else if let text = raw as? String {
+                // IEEE754Compatible servers may send an Int64 as a string.
+                count = Int(text)
+            }
+            guard let count, count >= 0 else { return nil }
+        }
+        let next = obj["@odata.nextLink"]
+        guard next == nil || next is String || next is NSNull else { return nil }
+        return Page(rows: rows, nextLink: next as? String, count: count)
     }
 }
 
