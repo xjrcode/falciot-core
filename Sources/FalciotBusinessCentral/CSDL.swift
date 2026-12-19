@@ -18,9 +18,19 @@ public struct CSDL: Equatable, Sendable {
         }
     }
     public struct Navigation: Equatable, Sendable {
+        /// `ReferentialConstraint`: a property of the entity (`property`) holds the value of the target's
+        /// `referencedProperty` (a foreign key).
+        public struct Constraint: Equatable, Sendable {
+            public let property: String
+            public let referencedProperty: String
+            public init(property: String, referencedProperty: String) { self.property = property; self.referencedProperty = referencedProperty }
+        }
         public let name: String
         public let type: String
         public let containsTarget: Bool
+        public internal(set) var constraints: [Constraint] = []
+        /// A single entity (not `Collection(…)`).
+        public var isSingle: Bool { !type.hasPrefix("Collection(") }
     }
     public struct EntityType: Equatable, Sendable {
         public internal(set) var name: String
@@ -172,6 +182,11 @@ private final class CSDLReader: NSObject, XMLParserDelegate {
         case "NavigationProperty" where parent == "EntityType":
             let nav = CSDL.Navigation(name: a["Name"] ?? "", type: a["Type"] ?? "", containsTarget: a["ContainsTarget"]?.lowercased() == "true")
             if !types.isEmpty { types[types.count - 1].navigation.append(nav) }
+        case "ReferentialConstraint" where parent == "NavigationProperty":
+            if !types.isEmpty, !types[types.count - 1].navigation.isEmpty, let p = a["Property"], let r = a["ReferencedProperty"] {
+                let t = types.count - 1, n = types[t].navigation.count - 1
+                types[t].navigation[n].constraints.append(CSDL.Navigation.Constraint(property: p, referencedProperty: r))
+            }
         case "Action":
             actions.append(CSDL.Action(name: a["Name"] ?? "", namespace: namespace, isBound: a["IsBound"]?.lowercased() == "true"))
         case "Parameter" where parent == "Action":
@@ -230,7 +245,11 @@ private final class CSDLReader: NSObject, XMLParserDelegate {
         var c = CSDL()
         for var t in types {
             t.properties = t.properties.map { CSDL.Property(name: $0.name, type: resolve($0.type), computed: $0.computed) }
-            t.navigation = t.navigation.map { CSDL.Navigation(name: $0.name, type: resolve($0.type), containsTarget: $0.containsTarget) }
+            t.navigation = t.navigation.map {
+                var n = CSDL.Navigation(name: $0.name, type: resolve($0.type), containsTarget: $0.containsTarget)
+                n.constraints = $0.constraints
+                return n
+            }
             c.entityTypes[t.qualifiedName] = t
         }
         for (name, members) in enums { c.enumTypes[name] = members }

@@ -109,3 +109,25 @@ import Testing
     #expect(page.rows.count == 2 && page.nextLink == "x?p=2" && page.count == 3)
     #expect(OData.page(Data("[]".utf8)) == nil)
 }
+
+@Test func navigationConstraints() throws {
+    let xml = """
+    <Schema Namespace="Demo" Alias="D">
+      <EntityType Name="order">
+        <Key><PropertyRef Name="id"/></Key>
+        <Property Name="id" Type="Edm.Guid"/>
+        <Property Name="customerId" Type="Edm.Guid"/>
+        <NavigationProperty Name="customer" Type="D.customer">
+          <ReferentialConstraint Property="customerId" ReferencedProperty="id"/>
+        </NavigationProperty>
+        <NavigationProperty Name="lines" Type="Collection(D.line)" ContainsTarget="true"/>
+      </EntityType>
+    </Schema>
+    """
+    let catalog = try #require(CSDL.parse(Data(xml.utf8)))
+    let order = try #require(catalog.entityType("Demo.order"))
+    #expect(order.navigation.map(\.type) == ["Demo.customer", "Collection(Demo.line)"])
+    #expect(order.navigation[0].constraints == [CSDL.Navigation.Constraint(property: "customerId", referencedProperty: "id")])
+    #expect(order.navigation[0].isSingle && !order.navigation[1].isSingle)
+    #expect(order.navigation[1].constraints.isEmpty)
+}
