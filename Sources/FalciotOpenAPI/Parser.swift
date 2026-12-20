@@ -167,30 +167,35 @@ public enum OpenAPIParser {
             let list = schemes.isEmpty ? ["https"] : schemes.sorted { $0 == "https" && $1 != "https" }
             return list.map { ($0.uppercased(), trimmed("\($0)://\(host)\(base)")) }
         }
-        // A gateway can mount NestJS below /tenant while the document only lists
-        // /api/... paths. Infer /tenant only for the matching docs route and with
-        // no declared server. Never prepend it to paths that already include it.
+        // A gateway can mount NestJS below /tenant while the document lists /api/... paths and no server: NestJS
+        // serves its document at <app>/api/docs-json, so the app is at /tenant. Inferred only for that docs route,
+        // with no declared server and some /api route (others, such as a health check outside the global prefix, are
+        // below /tenant too), and never when a path already starts with the prefix.
         if (root["servers"]?.arrayValue ?? []).isEmpty, let documentURL,
            ["docs-json", "docs-yaml"].contains(documentURL.lastPathComponent) {
             let directory = documentURL.deletingLastPathComponent()
             let prefix = directory.deletingLastPathComponent()
             let routes = (root["paths"]?.objectPairs ?? []).map(\.key).filter { $0.hasPrefix("/") }
             if directory.lastPathComponent == "api", !prefix.path.isEmpty, prefix.path != "/",
-               !routes.isEmpty, routes.allSatisfy({ $0 == "/api" || $0.hasPrefix("/api/") }),
+               routes.contains(where: { $0 == "/api" || $0.hasPrefix("/api/") }),
+               !routes.contains(where: { $0 == prefix.path || $0.hasPrefix(prefix.path + "/") }),
                var parts = URLComponents(url: prefix, resolvingAgainstBaseURL: true) {
                 parts.query = nil
                 parts.fragment = nil
                 if let url = parts.url { return [(prefix.path, trimmed(url.absoluteString))] }
             }
         }
-        return root["servers"]?.arrayValue.compactMap { s -> (String, String)? in
+        let declared = (root["servers"]?.arrayValue ?? []).compactMap { s -> (String, String)? in
             guard var url = s["url"]?.string else { return nil }
             for kv in s["variables"]?.objectPairs ?? [] {
                 url = url.replacingOccurrences(of: "{\(kv.key)}", with: kv.value["default"]?.string ?? "")
             }
             let d = s["description"]?.string ?? ""
             return (d.isEmpty ? url : d, trimmed(absolute(url)))
-        } ?? (documentURL == nil ? [] : [("/", trimmed(absolute("/")))])
+        }
+        // No server, or an empty list (as NestJS writes it): the specification's default, "/", the address's root.
+        if !declared.isEmpty { return declared }
+        return documentURL == nil ? [] : [("/", trimmed(absolute("/")))]
     }
 
     /// Path-level parameters overridden by operation-level ones with the same name and place.

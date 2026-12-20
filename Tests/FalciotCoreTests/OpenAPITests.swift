@@ -82,6 +82,11 @@ private func catalog(_ text: String) throws -> [OpenAPIEndpoint] {
     }
     #expect(try server("/api/v1/items", "[]") == "https://example.test/tenant")
     #expect(try server("/api/v1/items", #"[{"url":"/custom"}]"#) == "https://example.test/custom")
-    #expect(try server("/tenant/api/v1/items", "[]") == "/")
-    #expect(try server("/api/v1/items", "[]", at: URL(string: "https://example.test/api/docs-json")!) == "/")
+    #expect(try server("/tenant/api/v1/items", "[]") == "https://example.test")
+    #expect(try server("/api/v1/items", "[]", at: URL(string: "https://example.test/api/docs-json")!) == "https://example.test")
+    // A route outside NestJS's global prefix (a health check) does not stop the inference.
+    let mixed = Data(#"{"openapi":"3.0.0","servers":[],"paths":{"/health":{"get":{}},"/api/v1/items":{"get":{}}}}"#.utf8)
+    #expect(try OpenAPIParser.catalog(mixed, url: source).first?.server == "https://example.test/tenant")
+    // An empty server list from a file: nothing to resolve against.
+    #expect(OpenAPIParser.servers(.object([KeyVal(key: "servers", value: .array([]))]), swagger2: false).isEmpty)
 }

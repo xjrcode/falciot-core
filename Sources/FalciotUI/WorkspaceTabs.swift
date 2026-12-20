@@ -95,6 +95,7 @@ public struct WorkspaceTabLabel<Leading: View>: View {
     @Environment(\.colorScheme) private var scheme
     @State private var hovering = false
     private let title: String
+    private let detail: String?
     private let active: Bool
     private let preview: Bool
     private let modified: Bool
@@ -102,10 +103,13 @@ public struct WorkspaceTabLabel<Leading: View>: View {
     private let close: () -> Void
     private let leading: Leading
 
-    public init(_ title: String, active: Bool, preview: Bool = false, modified: Bool = false,
+    /// `detail`: a second, quieter text after the title (where the tab comes from, such as its collection), the first
+    /// to be cut short when the tab is narrow.
+    public init(_ title: String, detail: String? = nil, active: Bool, preview: Bool = false, modified: Bool = false,
                 closeLabel: String, close: @escaping () -> Void, @ViewBuilder leading: () -> Leading) {
         self.leading = leading()
         self.title = title
+        self.detail = detail.flatMap { $0.isEmpty ? nil : $0 }
         self.active = active
         self.preview = preview
         self.modified = modified
@@ -119,6 +123,12 @@ public struct WorkspaceTabLabel<Leading: View>: View {
             Text(verbatim: title)
                 .font(.callout).italic(preview).lineLimit(1).truncationMode(.middle)
                 .foregroundStyle(active ? .primary : .secondary)
+                .layoutPriority(1)
+            if let detail {
+                Text(verbatim: detail)
+                    .font(.callout).lineLimit(1).truncationMode(.tail)
+                    .foregroundStyle(.tertiary)
+            }
         }
             .padding(.horizontal, 25)
             .containerRelativeFrame(.horizontal) { width, _ in max(124, width / CGFloat(max(1, count))) }
@@ -140,16 +150,17 @@ public struct WorkspaceTabLabel<Leading: View>: View {
             }
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
-            .help(title)
+            .help(detail.map { title + " · " + $0 } ?? title)
             .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction(named: Text(verbatim: closeLabel), close)
     }
 }
 
 extension WorkspaceTabLabel where Leading == EmptyView {
-    public init(_ title: String, active: Bool, preview: Bool = false, modified: Bool = false,
+    public init(_ title: String, detail: String? = nil, active: Bool, preview: Bool = false, modified: Bool = false,
                 closeLabel: String, close: @escaping () -> Void) {
-        self.init(title, active: active, preview: preview, modified: modified, closeLabel: closeLabel, close: close) { EmptyView() }
+        self.init(title, detail: detail, active: active, preview: preview, modified: modified, closeLabel: closeLabel,
+                  close: close) { EmptyView() }
     }
 }
 
