@@ -1,14 +1,15 @@
 import SwiftUI
 import AppKit
 
-/// Equal widths until the labels need scrolling. The add button never scrolls away.
+/// Equal widths until the labels need scrolling. The add button never scrolls away; with no `add` there is none (a
+/// workspace with nothing to add from the strip).
 public struct WorkspaceTabs<Item, ID: Hashable, Content: View>: View {
     private let items: [Item]
     private let id: KeyPath<Item, ID>
     private var ids: [ID] { items.map { $0[keyPath: id] } }
     private let selection: ID?
     private let addLabel: String
-    private let add: () -> Void
+    private let add: (() -> Void)?
     private let content: (Item) -> Content
     @State private var position = ScrollPosition(edge: .leading)
     @State private var metrics = Metrics()
@@ -19,7 +20,7 @@ public struct WorkspaceTabs<Item, ID: Hashable, Content: View>: View {
         var limit: CGFloat = 0
     }
 
-    public init(_ items: [Item], id: KeyPath<Item, ID>, selection: ID?, addLabel: String, add: @escaping () -> Void,
+    public init(_ items: [Item], id: KeyPath<Item, ID>, selection: ID?, addLabel: String, add: (() -> Void)?,
                 @ViewBuilder content: @escaping (Item) -> Content) {
         self.items = items
         self.id = id
@@ -67,7 +68,7 @@ public struct WorkspaceTabs<Item, ID: Hashable, Content: View>: View {
                 .clipShape(Capsule())
                 .environment(\.workspaceTabCount, items.count)
             }
-            Button(action: add) {
+            if let add { Button(action: add) {
                 Image(systemName: "plus").font(.system(size: 14, weight: .medium))
                     .frame(width: 31, height: 31)
                     .background(.primary.opacity(0.035), in: Circle())
@@ -76,7 +77,7 @@ public struct WorkspaceTabs<Item, ID: Hashable, Content: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(verbatim: addLabel))
-            .help(addLabel)
+            .help(addLabel) }
         }
         .padding(.horizontal, 9)
         .frame(height: 42)
