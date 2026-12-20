@@ -103,8 +103,8 @@ public struct WorkspaceTabLabel<Leading: View>: View {
     private let close: () -> Void
     private let leading: Leading
 
-    /// `detail`: a second, quieter text after the title (where the tab comes from, such as its collection), the first
-    /// to be cut short when the tab is narrow.
+    /// `detail`: a second, quieter text after the title (where the tab comes from, such as its collection), shown
+    /// only when the tab has room for it and the whole title.
     public init(_ title: String, detail: String? = nil, active: Bool, preview: Bool = false, modified: Bool = false,
                 closeLabel: String, close: @escaping () -> Void, @ViewBuilder leading: () -> Leading) {
         self.leading = leading()
@@ -117,17 +117,27 @@ public struct WorkspaceTabLabel<Leading: View>: View {
         self.close = close
     }
 
+    private var titleText: some View {
+        Text(verbatim: title)
+            .font(.callout).italic(preview).lineLimit(1)
+            .foregroundStyle(active ? .primary : .secondary)
+    }
+
     public var body: some View {
-        HStack(spacing: 5) {
-            leading
-            Text(verbatim: title)
-                .font(.callout).italic(preview).lineLimit(1).truncationMode(.middle)
-                .foregroundStyle(active ? .primary : .secondary)
-                .layoutPriority(1)
+        // The detail only when it fits whole beside the whole title; else the title alone, cut short in the middle.
+        // The leading view is never squeezed.
+        ViewThatFits(in: .horizontal) {
             if let detail {
-                Text(verbatim: detail)
-                    .font(.callout).lineLimit(1).truncationMode(.tail)
-                    .foregroundStyle(.tertiary)
+                HStack(spacing: 5) {
+                    leading.fixedSize()
+                    titleText
+                    Text(verbatim: detail).font(.callout).lineLimit(1).foregroundStyle(.tertiary)
+                }
+                .fixedSize()
+            }
+            HStack(spacing: 5) {
+                leading.fixedSize()
+                titleText.truncationMode(.middle)
             }
         }
             .padding(.horizontal, 25)
