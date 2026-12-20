@@ -87,8 +87,9 @@ private extension EnvironmentValues {
     @Entry var workspaceTabCount: Int = 1
 }
 
-/// Symmetric padding keeps the title centered when the close button appears.
-public struct WorkspaceTabLabel: View {
+/// Symmetric padding keeps the title centered when the close button appears. `leading`: what the app shows before
+/// the title (a request's method, a table's icon), centred with it.
+public struct WorkspaceTabLabel<Leading: View>: View {
     @Environment(\.workspaceTabCount) private var count
     @Environment(\.colorScheme) private var scheme
     @State private var hovering = false
@@ -98,9 +99,11 @@ public struct WorkspaceTabLabel: View {
     private let modified: Bool
     private let closeLabel: String
     private let close: () -> Void
+    private let leading: Leading
 
     public init(_ title: String, active: Bool, preview: Bool = false, modified: Bool = false,
-                closeLabel: String, close: @escaping () -> Void) {
+                closeLabel: String, close: @escaping () -> Void, @ViewBuilder leading: () -> Leading) {
+        self.leading = leading()
         self.title = title
         self.active = active
         self.preview = preview
@@ -110,9 +113,12 @@ public struct WorkspaceTabLabel: View {
     }
 
     public var body: some View {
-        Text(verbatim: title)
-            .font(.callout).italic(preview).lineLimit(1).truncationMode(.middle)
-            .foregroundStyle(active ? .primary : .secondary)
+        HStack(spacing: 5) {
+            leading
+            Text(verbatim: title)
+                .font(.callout).italic(preview).lineLimit(1).truncationMode(.middle)
+                .foregroundStyle(active ? .primary : .secondary)
+        }
             .padding(.horizontal, 25)
             .containerRelativeFrame(.horizontal) { width, _ in max(124, width / CGFloat(max(1, count))) }
             .frame(height: 27)
@@ -136,6 +142,13 @@ public struct WorkspaceTabLabel: View {
             .help(title)
             .accessibilityAddTraits(active ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction(named: Text(verbatim: closeLabel), close)
+    }
+}
+
+extension WorkspaceTabLabel where Leading == EmptyView {
+    public init(_ title: String, active: Bool, preview: Bool = false, modified: Bool = false,
+                closeLabel: String, close: @escaping () -> Void) {
+        self.init(title, active: active, preview: preview, modified: modified, closeLabel: closeLabel, close: close) { EmptyView() }
     }
 }
 
