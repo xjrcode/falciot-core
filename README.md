@@ -1,15 +1,24 @@
 # Falciot Core
 
-The code that Falciot Niu (database client) and Falciot Vola (API client) share, as a Swift package with no
-dependencies. Each app stays a project of its own and pins the version it uses.
+The code that Falciot Niu (database client) and Falciot Vola (API client) share, as a Swift package.
+Only FalciotOpenAPI depends on Yams, for YAML specifications.
 
 | Product | What it does | Used by |
 | --- | --- | --- |
+| `FalciotUI` | Horizontal workspace tabs, selection, scrolling and the add and close controls | Niu, Vola |
 | `FalciotDates` | Reads dates and timestamps, and shows the card with the moment in UTC, in local time and as a timestamp, with copy buttons | Niu, Vola |
-| `FalciotBusinessCentral` | Tells Business Central's API families apart, builds OData keys and reads the CSDL catalogue of `$metadata` | Vola (Niu next) |
+| `FalciotBusinessCentral` | Tells Business Central's API families apart, builds OData keys and reads the CSDL catalogue of `$metadata` | Niu, Vola |
+| `FalciotOpenAPI` | Swagger 2 and OpenAPI 3 discovery, local references, examples, response schemas and operation reconciliation | Niu, Vola |
 
 Each app finds the date under the pointer its own way (Niu: a grid cell or a BSON value; Vola: a date inside text) and
 gives the translations and the relative wording; the shared panel places itself, follows the pointer and copies.
+
+## OpenAPI
+
+Use `OpenAPIParser.operations` for all HTTP methods and `OpenAPIParser.catalog(_:url:)` for the
+read-only JSON projection. The latter accepts UTF-8 JSON or YAML up to 16 MB and 5,000 operations.
+External references are never fetched. `OpenAPISync.reconcile` tracks local ownership and deletions.
+`OpenAPISync.changes` compares endpoint snapshots, including parameters, columns and paging.
 
 ## What stays in the apps
 
