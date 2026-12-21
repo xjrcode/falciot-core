@@ -148,7 +148,8 @@ private struct DateHintCard: View {
         let l = DateHint.lines(moment.ms)
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 7) {
-                Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondary).frame(width: 18)
+                // A plain clock: the moment can be ahead as well as behind.
+                Image(systemName: "clock").foregroundStyle(.secondary).frame(width: 18)
                 Text(verbatim: labels.relative).font(.system(size: 12.5, weight: .semibold))
             }
             .padding(.horizontal, 8).padding(.top, 3).padding(.bottom, 5)
