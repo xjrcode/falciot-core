@@ -89,6 +89,9 @@ public final class DateHintPanel {
 
     /// `at`: where the pointer is taken to be (nil: where it is).
     private func show(_ moment: DateHint.Moment, _ rect: NSRect, at point: NSPoint? = nil) {
+        // The card comes a moment after the pointer reached the date: if by then the pointer has left it (an exit
+        // that never came, a view moved under it), the card would sit away from any date.
+        if point == nil, !rect.insetBy(dx: -3, dy: -3).contains(NSEvent.mouseLocation) { return }
         let p = panel ?? {
             let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
             p.isOpaque = false
